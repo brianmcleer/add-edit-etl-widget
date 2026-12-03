@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Pisanje do ciljanog sloja",
         phaseDonePrefix: "Završavam...",
         featuresOfTotal: "{done} od {total} osobina",
-        loadingBtn: "Učitavanje…",
+        loadingBtn: "Učitavanje...",
         loadDone: "Učitano {ok} od {attempted} zapisa ({failed} nije uspjelo).",
         reviewEdit: "Uredi učitane zapise",
         rulesCount: "{count} pravila",

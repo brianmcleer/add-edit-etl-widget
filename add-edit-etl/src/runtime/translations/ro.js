@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Scrierea pe stratul țintă",
         phaseDonePrefix: "Termin...",
         featuresOfTotal: "{done} din {total} caracteristici",
-        loadingBtn: "Se încarcă…",
+        loadingBtn: "Se încarcă...",
         loadDone: "Încărcat {ok} din {attempted} înregistrări ({failed} a eșuat).",
         reviewEdit: "Editează înregistrările încărcate",
         rulesCount: "{count} reguli",

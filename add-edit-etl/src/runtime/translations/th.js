@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "กําลังเขียนไปยังเลเยอร์เป้าหมาย",
         phaseDonePrefix: "เสร็จสิ้น...",
         featuresOfTotal: "{done} ของ {total} คุณสมบัติ",
-        loadingBtn: "กำลังโหลด…",
+        loadingBtn: "กำลังโหลด...",
         loadDone: "โหลดแล้ว {ok} ของ {attempted} บันทึก{failed} ล้มเหลว).",
         reviewEdit: "แก้ไขบันทึกที่ถูกโหลด",
         rulesCount: "{count} กฎ",

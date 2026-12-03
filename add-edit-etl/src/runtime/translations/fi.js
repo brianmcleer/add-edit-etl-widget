@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Kirjoitetaan kohdekerrokseen",
         phaseDonePrefix: "Viimeistelen...",
         featuresOfTotal: "{done} / {total} ominaisuudet",
-        loadingBtn: "Ladataan…",
+        loadingBtn: "Ladataan...",
         loadDone: "Ladattu {ok} / {attempted} arkistot ({failed} epäonnistui).",
         reviewEdit: "Muokkaa ladattuja tietueita",
         rulesCount: "{count} säännöt",

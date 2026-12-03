@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "كتابة الطبقة المستهدفة",
         phaseDonePrefix: "أنهي...",
         featuresOfTotal: "{done} of of {total} السمات",
-        loadingBtn: "تحميل…",
+        loadingBtn: "جارِ التحميل...",
         loadDone: "Loaded {ok} of of {attempted} السجلات{failed} فشل.",
         reviewEdit: "سجلات محملة",
         rulesCount: "{count} القواعد",

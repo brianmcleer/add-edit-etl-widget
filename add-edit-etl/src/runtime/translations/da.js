@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Skrivning til mållag",
         phaseDonePrefix: "Færdig...",
         featuresOfTotal: "{done} af {total} funktioner",
-        loadingBtn: "Indlæser…",
+        loadingBtn: "Indlæser...",
         loadDone: "Indlæst {ok} af {attempted} registreringer ({failed} mislykkedes).",
         reviewEdit: "Redigér indlæste optegnelser",
         rulesCount: "{count} regler",

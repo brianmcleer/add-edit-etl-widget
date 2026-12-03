@@ -85,7 +85,7 @@ System.register([], function (e) {
         allowExpressionTransforms: "Açıklama dönüşümleri etkinleştirin",
         loadChunkSize: "Load chunk büyüklüğü",
         help: "Yardım",
-        showHelpGuide: "Show help guide",
+        showHelpGuide: "Yardım kılavuzunu göster",
         showTheQuestionMarkButtonThat: "Widget'ı açan soru işaret düğmesine göster"
       })
     }

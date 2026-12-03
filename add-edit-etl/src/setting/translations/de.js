@@ -85,7 +85,7 @@ System.register([], function (e) {
         allowExpressionTransforms: "Ausdruckstransformationen zulassen",
         loadChunkSize: "Größe des Laststücks",
         help: "Hilfe",
-        showHelpGuide: "Show Help Guide",
+        showHelpGuide: "Hilfeanweisungen anzeigen",
         showTheQuestionMarkButtonThat: "Zeigen Sie die Fragezeichentaste an, die das Widget-Hilfehandbuch öffnet"
       })
     }

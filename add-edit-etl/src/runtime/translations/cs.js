@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Zápis do cílové vrstvy",
         phaseDonePrefix: "Dokončuju...",
         featuresOfTotal: "{done} z {total} funkce",
-        loadingBtn: "Načítání…",
+        loadingBtn: "Nahrávání…",
         loadDone: "Načteno {ok} z {attempted} záznamy ({failed} selhala).",
         reviewEdit: "Upravit vložené záznamy",
         rulesCount: "{count} pravidla",

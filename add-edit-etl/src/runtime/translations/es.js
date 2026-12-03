@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Escribir a la capa objetivo",
         phaseDonePrefix: "Terminando...",
         featuresOfTotal: "{done} de {total} características",
-        loadingBtn: "Cargando…",
+        loadingBtn: "Cargando...",
         loadDone: "Cargado {ok} de {attempted} registros (continuación){failed} falló).",
         reviewEdit: "Editar registros cargados",
         rulesCount: "{count} reglas",

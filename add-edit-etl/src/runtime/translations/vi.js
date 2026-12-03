@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Ghi vào lớp đích",
         phaseDonePrefix: "Kết thúc...",
         featuresOfTotal: "{done} Kho {total} tính năng",
-        loadingBtn: "Đang tải…",
+        loadingBtn: "Đang tải...",
         loadDone: "Đã nạp {ok} Kho {attempted} Bản ghi ({failed} lỗi).",
         reviewEdit: "Sửa hồ sơ đã nạp",
         rulesCount: "{count} quy tắc",

@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Schreiben auf Zielschicht",
         phaseDonePrefix: "Abschluss...",
         featuresOfTotal: "{done} von {total} Merkmale",
-        loadingBtn: "Wird geladen…",
+        loadingBtn: "Wird geladen...",
         loadDone: "Beladen {ok} von {attempted} Aufzeichnungen{failed} gescheitert.",
         reviewEdit: "Bearbeiten von geladenen Records",
         rulesCount: "{count} Vorschriften",

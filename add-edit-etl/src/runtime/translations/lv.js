@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Raksta uz mērķa slāni",
         phaseDonePrefix: "Pabeigt...",
         featuresOfTotal: "{done} skaits * {total} funkcijas",
-        loadingBtn: "Ielādē…",
+        loadingBtn: "Ielādē...",
         loadDone: "Ielādēts {ok} skaits * {attempted} ieraksti ({failed} neizdevās).",
         reviewEdit: "Rediģēt ielādētos ierakstus",
         rulesCount: "{count} noteikumi",

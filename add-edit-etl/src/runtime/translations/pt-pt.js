@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Gravando na camada alvo",
         phaseDonePrefix: "Terminando...",
         featuresOfTotal: "{done} de {total} recursos",
-        loadingBtn: "A carregar…",
+        loadingBtn: "A carregar...",
         loadDone: "Carregado {ok} de {attempted} Registos ({failed} falhou).",
         reviewEdit: "Editar os registos carregados",
         rulesCount: "{count} regras",

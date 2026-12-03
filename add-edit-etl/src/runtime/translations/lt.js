@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Įrašoma į paskirties sluoksnį",
         phaseDonePrefix: "Baigti...",
         featuresOfTotal: "{done} iš {total} funkcijos",
-        loadingBtn: "Kraunama…",
+        loadingBtn: "Įkeliama...",
         loadDone: "Įkelta {ok} iš {attempted} įrašai ({failed} pacientų).",
         reviewEdit: "Keisti įkeltus įrašus",
         rulesCount: "{count} taisyklės",

@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Pisanje na ciljno plast",
         phaseDonePrefix: "Končujem...",
         featuresOfTotal: "{done} o {total} Lastnosti",
-        loadingBtn: "Nalaganje…",
+        loadingBtn: "Nalaganje...",
         loadDone: "Naloženo {ok} o {attempted} evidence ({failed} ni uspelo).",
         reviewEdit: "Uredi naložene zapise",
         rulesCount: "{count} pravila",

@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Írás célrétegbe",
         phaseDonePrefix: "Befejezem...",
         featuresOfTotal: "{done} II. {total} jellemzők",
-        loadingBtn: "Betöltés…",
+        loadingBtn: "Betöltés...",
         loadDone: "Töltve {ok} II. {attempted} nyilvántartások ({failed} nem sikerült).",
         reviewEdit: "Letöltött rekordok szerkesztése",
         rulesCount: "{count} szabályok",

@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Menulis ke lapis target",
         phaseDonePrefix: "Menyelesaikan...",
         featuresOfTotal: "{done} dari {total} fitur",
-        loadingBtn: "Memuat…",
+        loadingBtn: "Memuat...",
         loadDone: "Dimuat {ok} dari {attempted} catatan ({failed} gagal).",
         reviewEdit: "Sunting catatan yang dimuat",
         rulesCount: "{count} aturan",

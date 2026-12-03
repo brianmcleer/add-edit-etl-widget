@@ -98,7 +98,7 @@ System.register([], function (e) {
         noSource: "הוסף נתונים תחילה, ולאחר מכן בחר אשר הוסיף שכבה למפה.",
         mappingTitle: "מיפוי שדה",
         source: "מקור",
-        target: "Target",
+        target: "יעד",
         cardinality: "הקרדינל",
         mode: "המר",
         addRule: "הוספת מיפוי",

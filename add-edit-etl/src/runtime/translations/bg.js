@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Запис на прицелен слой",
         phaseDonePrefix: "Довършвам...",
         featuresOfTotal: "{done} на {total} особености",
-        loadingBtn: "Зареждане…",
+        loadingBtn: "Зареждане...",
         loadDone: "Зареден {ok} на {attempted} записи ({failed} неуспешно).",
         reviewEdit: "Редактиране на заредени записи",
         rulesCount: "{count} правила",

@@ -129,7 +129,7 @@ System.register([], function (e) {
         phaseWriting: "Написать на целевой уровень",
         phaseDonePrefix: "Заканчивая...",
         featuresOfTotal: "{done} из {total} особенности",
-        loadingBtn: "Загрузка…",
+        loadingBtn: "Загрузка...",
         loadDone: "Загруженный {ok} из {attempted} записи{failed} провалилась).",
         reviewEdit: "Редактировать загруженные записи",
         rulesCount: "{count} правила",
