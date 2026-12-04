@@ -7,9 +7,11 @@ import type { IItem } from '@esri/arcgis-rest-portal'
 import defaultMessages from '../../translations/default'
 import type { DataOptions } from '../../types'
 import { getLayerInfoFromSingleLayerFeatureService, getNextAddedDataId } from '../../utils'
+import { applyWmtsSelectionToDataSourceJson, type WmtsSelectionOptions } from '../../wmts-utils'
 import { CopyButton } from 'jimu-ui/basic/copy-button'
 import { WfsLayerPopper } from './wfs-layer-popper'
 import { WmsLayerPopper } from './wms-layer-popper'
+import { WmtsLayerPopper } from './wmts-layer-popper'
 
 const dataSourceJsonCreator = dataSourceUtils.dataSourceJsonCreator
 
@@ -33,7 +35,7 @@ enum UrlError {
 const { useState, useMemo, useRef, useEffect, useCallback } = React
 
 // value is translate key
-enum SupportedUrlTypes {
+export enum SupportedUrlTypes {
   ArcGISWebService = 'arcgisUrl',
   WMS = 'wmsUrl',
   WMTS = 'wmtsUrl',
@@ -63,6 +65,7 @@ export const DataUrlInput = (props: UrlInputProps) => {
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [isWfsPopperOpen, setIsWfsPopperOpen] = useState<boolean>(false)
   const [isWmsPopperOpen, setIsWmsPopperOpen] = useState<boolean>(false)
+  const [isWmtsPopperOpen, setIsWmtsPopperOpen] = useState<boolean>(false)
   const addingDsJson = useRef<DataSourceJson>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
   const urlValueRef = useRef<string>(null)
@@ -85,7 +88,7 @@ export const DataUrlInput = (props: UrlInputProps) => {
   }
 
   const checkUrl = (url: string): ValidityResult => {
-    const valid = isUrlValid(url, selectedUrlType)
+    const valid = isUrlValidForType(url, selectedUrlType)
     return { valid, msg: !valid && translate('invalidUrlMessage') }
   }
 
@@ -100,16 +103,20 @@ export const DataUrlInput = (props: UrlInputProps) => {
     if (selectedUrlType !== SupportedUrlTypes.WMS && isWmsPopperOpen) {
       setIsWmsPopperOpen(false)
     }
-  }, [selectedUrlType, isWfsPopperOpen, isWmsPopperOpen])
+    if (selectedUrlType !== SupportedUrlTypes.WMTS && isWmtsPopperOpen) {
+      setIsWmtsPopperOpen(false)
+    }
+  }, [selectedUrlType, isWfsPopperOpen, isWmsPopperOpen, isWmtsPopperOpen])
 
   useEffect(() => {
     const currentUrl = urlResult?.value
-    if ((isWfsPopperOpen || isWmsPopperOpen) && urlValueRef.current && currentUrl !== urlValueRef.current) {
+    if ((isWfsPopperOpen || isWmsPopperOpen || isWmtsPopperOpen) && urlValueRef.current && currentUrl !== urlValueRef.current) {
       setIsWfsPopperOpen(false)
       setIsWmsPopperOpen(false)
+      setIsWmtsPopperOpen(false)
     }
     urlValueRef.current = currentUrl
-  }, [urlResult?.value, isWfsPopperOpen, isWmsPopperOpen])
+  }, [urlResult?.value, isWfsPopperOpen, isWmsPopperOpen, isWmtsPopperOpen])
 
   const openWfsPopper = useCallback(() => {
     setIsWfsPopperOpen(true)
@@ -125,6 +132,14 @@ export const DataUrlInput = (props: UrlInputProps) => {
 
   const closeWmsPopper = useCallback(() => {
     setIsWmsPopperOpen(false)
+  }, [])
+
+  const openWmtsPopper = useCallback(() => {
+    setIsWmtsPopperOpen(true)
+  }, [])
+
+  const closeWmtsPopper = useCallback(() => {
+    setIsWmtsPopperOpen(false)
   }, [])
 
   const onAdd = async () => {
@@ -145,6 +160,10 @@ export const DataUrlInput = (props: UrlInputProps) => {
       openWmsPopper()
       return
     }
+    if (selectedUrlType === SupportedUrlTypes.WMTS) {
+      openWmtsPopper()
+      return
+    }
 
     try {
       setIsLoading(true)
@@ -161,7 +180,7 @@ export const DataUrlInput = (props: UrlInputProps) => {
       if (dsJson) {
         onChange(multiDataOptions.concat({ dataSourceJson: dsJson, order: nextOrder }))
       }
-    } catch (err) {
+    } catch (err: any) {
       // Show warning.
       if (err.message === UrlError.NotSupportedType) {
         setErrorMsg(translate(UrlError.NotSupportedType))
@@ -235,6 +254,30 @@ export const DataUrlInput = (props: UrlInputProps) => {
     }
   }
 
+  const onConfirmWmts = async (options: WmtsSelectionOptions) => {
+    const normalizedUrl = normalizeUrlInput(urlResult?.value)
+    if (!normalizedUrl || !options?.wmtsLayerId || !options?.wmtsTileMatrixSetId) {
+      return
+    }
+    try {
+      setIsLoading(true)
+      const dsJson = await getDsJsonFromUrl(
+        getNextAddedDataId(widgetId, nextOrder),
+        normalizedUrl,
+        SupportedUrlTypes.WMTS,
+        options
+      )
+      if (dsJson) {
+        onChange(multiDataOptions.concat({ dataSourceJson: dsJson, order: nextOrder }))
+      }
+    } catch (err) {
+      setErrorMsg(translate(UrlError.FailedToFetch))
+    } finally {
+      setIsLoading(false)
+      setIsWmtsPopperOpen(false)
+    }
+  }
+
   const sampleUrlContentId = `add-data-${widgetId}-sample-url-content`
 
   return <div className={`data-url-input w-100 h-100 p-4 ${className}`} css={style}>
@@ -264,7 +307,7 @@ export const DataUrlInput = (props: UrlInputProps) => {
     </div>
 
     <div className='mt-4'>
-      <Button onClick={onAdd} type='primary' disabled={!urlResult.value || !urlResult.valid || isWfsPopperOpen || isWmsPopperOpen} className='px-4 w-100' title={translate('add')} aria-label={translate('add')} ref={addButtonRef}>
+      <Button onClick={onAdd} type='primary' disabled={!urlResult.value || !urlResult.valid || isWfsPopperOpen || isWmsPopperOpen || isWmtsPopperOpen} className='px-4 w-100' title={translate('add')} aria-label={translate('add')} ref={addButtonRef}>
         {translate('add')}
       </Button>
     </div>
@@ -286,6 +329,16 @@ export const DataUrlInput = (props: UrlInputProps) => {
       translate={translate}
       onConfirm={onConfirmWms}
       onClose={closeWmsPopper}
+      onError={setErrorMsg}
+      failedToFetchMessage={translate(UrlError.FailedToFetch)}
+    />
+    <WmtsLayerPopper
+      open={isWmtsPopperOpen}
+      url={normalizedUrlValue}
+      reference={popperAnchorRef}
+      translate={translate}
+      onConfirm={onConfirmWmts}
+      onClose={closeWmtsPopper}
       onError={setErrorMsg}
       failedToFetchMessage={translate(UrlError.FailedToFetch)}
     />
@@ -311,7 +364,7 @@ export const DataUrlInput = (props: UrlInputProps) => {
   </div>
 }
 
-function isUrlValid (url: string, urlType: SupportedUrlTypes): boolean {
+export function isUrlValidForType (url: string, urlType: SupportedUrlTypes): boolean {
   if (!url || !urlType) {
     // Do not show error message
     return true
@@ -328,7 +381,7 @@ function isUrlValid (url: string, urlType: SupportedUrlTypes): boolean {
   }
 }
 
-function normalizeUrlInput (url: string): string {
+export function normalizeUrlInput (url: string): string {
   return url?.trim() ?? ''
 }
 
@@ -354,7 +407,12 @@ const NonArcGISServiceUrlTypeToDsType = {
   [SupportedUrlTypes.WMTS]: DataSourceTypes.WMTS
 }
 
-async function getDsJsonFromUrl (dsId: string, url: string, urlType: SupportedUrlTypes, options?: { layerName?: string, maxRecordCount?: number, query?: { id: string, label: string, maximum?: number }, layerId?: string }): Promise<DataSourceJson> {
+export async function getDsJsonFromUrl (
+  dsId: string,
+  url: string,
+  urlType: SupportedUrlTypes,
+  options?: { layerName?: string, maxRecordCount?: number, query?: { id: string, label: string, maximum?: number }, layerId?: string } & Partial<WmtsSelectionOptions>
+): Promise<DataSourceJson> {
   const normalizedUrl = normalizeUrlInput(url)
   if (!normalizedUrl || !urlType) {
     return Promise.reject(new Error('Need URL.'))
@@ -365,7 +423,7 @@ async function getDsJsonFromUrl (dsId: string, url: string, urlType: SupportedUr
   // If the service is not provided by AGOL or portal, we won't check the url.
   if (Object.keys(NonArcGISServiceUrlTypeToDsType).some(nonArcGISServiceUrlType => nonArcGISServiceUrlType === urlType)) {
     const wfsOptions = urlType === SupportedUrlTypes.WFS ? options : null
-    return {
+    const dsJson = {
       id: dsId,
       type: NonArcGISServiceUrlTypeToDsType[urlType],
       sourceLabel: wfsOptions?.layerName || url.split('?')[0].split('/').filter(c => !!c).reverse()[0],
@@ -373,6 +431,9 @@ async function getDsJsonFromUrl (dsId: string, url: string, urlType: SupportedUr
       query: wfsOptions?.query,
       layerId: options?.layerId
     }
+    return urlType === SupportedUrlTypes.WMTS && options?.wmtsLayerId && options?.wmtsTileMatrixSetId
+      ? applyWmtsSelectionToDataSourceJson(dsJson, options as WmtsSelectionOptions)
+      : dsJson
   } else if (urlType === SupportedUrlTypes.ArcGISWebService) {
     url = url.split('?')[0]
     return isSupportedVectorTileStyleJson(url) ? getDsJsonFromVectorTileStyleJson(url, dsId) : getDsJsonFromArcGISService(url, dsId)

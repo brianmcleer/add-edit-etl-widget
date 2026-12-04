@@ -12,6 +12,7 @@ import type Graphic from '@arcgis/core/Graphic'
 import type Layer from '@arcgis/core/layers/Layer'
 import type FeatureLayer from '@arcgis/core/layers/FeatureLayer'
 import type UpdateWorkflowData from '@arcgis/core/widgets/Editor/UpdateWorkflowData'
+import type { EditorSketchCreateEvent, EditorSketchUpdateEvent } from 'esri/widgets/Editor/types'
 import type { ArcgisEditorCustomEvent } from '@arcgis/map-components'
 import editWidgetIcon from '../../../icon.svg'
 import { getDataSourceById, supportedDsTypes } from '../../utils'
@@ -69,7 +70,8 @@ const EditorComponent = (props: EditorComponentProps) => {
     config,
     jimuMapView,
     canEditFeature,
-    editor
+    editor,
+    isPasting: pasteStep !== 'ready'
   })
 
   const mapUseDataSources = React.useMemo(() => {
@@ -192,16 +194,27 @@ const EditorComponent = (props: EditorComponentProps) => {
   }, [editFeatureRef, editor, startWorkflow, visible])
 
   const [formChange, setFormChange] = React.useState(false)
-  const handleSketchUpdate = React.useCallback((event: CustomEvent) => {
-    if (event.detail?.detail?.state !== 'active' || formChange) return
-    setFormChange(true)
-  }, [formChange])
+  const latestFormChange = hooks.useLatest(formChange)
+  const handleSketchUpdate = React.useCallback((event: CustomEvent<EditorSketchUpdateEvent>) => {
+    const state = event.detail?.detail?.state
+    if (state === 'active' && !latestFormChange.current) {
+      setFormChange(true)
+    }
+  }, [latestFormChange])
+  const handleSketchCreate = React.useCallback((event: CustomEvent<EditorSketchCreateEvent>) => {
+    const state = event.detail?.detail?.state
+    if (['start', 'active', 'complete'].includes(state) && !latestFormChange.current) {
+      setFormChange(true)
+    }
+  }, [latestFormChange])
   const previousRootFeatures = React.useRef<Graphic[]>([])
   const selectionChangeHandleRef = React.useRef<ResourceHandle>(null)
   const handleReady = React.useCallback((event: ArcgisEditorCustomEvent<void>) => {
     const editor = event.currentTarget
     if (!jimuMapView?.view || editor?.view !== jimuMapView.view) return
     setEditor(editor)
+  }, [jimuMapView])
+  React.useEffect(() => {
     if (!editor || !jimuMapView) return
     // #region Sync selection - 2d view with multiple selection
     // The SelectionManager only works in 2D view with multiple selection.
@@ -237,13 +250,15 @@ const EditorComponent = (props: EditorComponentProps) => {
       }
     })
     // #endregion
-  }, [batchEditing, jimuMapView])
+  }, [batchEditing, editor, jimuMapView])
 
   const watchCandidatesRef = React.useRef<ResourceHandle>(null)
+  const watchHasPendingEdits = React.useRef<ResourceHandle>(null)
   const watchFeatureFormRef = React.useRef<ResourceHandle>(null)
   const handlePropertyChange = React.useCallback((event: ArcgisEditorCustomEvent<{ name: 'activeWorkflow' | 'state' }>) => {
     if (event.detail.name !== 'activeWorkflow') return
     watchCandidatesRef.current?.remove?.()
+    watchHasPendingEdits.current?.remove?.()
     watchFeatureFormRef.current?.remove?.()
     const editor = event.currentTarget
     const wf = editor.activeWorkflow
@@ -269,13 +284,15 @@ const EditorComponent = (props: EditorComponentProps) => {
         return
       }
       // In 4.33, the candidates is null on single selections, so we need to use rootFeatures instead.
-      const candidateFeatures = candidates?.length > 0 ? candidates : rootFeatures
+      const candidateFeatures: Graphic[] = candidates?.length > 0 ? candidates : rootFeatures
       const candidateFeatureMap: { [layerId: string]: Graphic[] } = {}
       for (const c of (candidateFeatures || [])) {
-        if (!candidateFeatureMap[c.layer.id]) {
-          candidateFeatureMap[c.layer.id] = []
+        const layerId = (c?.origin as any)?.layer?.id
+        if (!layerId) continue
+        if (!candidateFeatureMap[layerId]) {
+          candidateFeatureMap[layerId] = []
         }
-        candidateFeatureMap[c.layer.id].push(c)
+        candidateFeatureMap[layerId].push(c)
       }
       const layers = editor.layerInfos.map(l => l.layer)
       for (const layer of layers) {
@@ -315,6 +332,11 @@ const EditorComponent = (props: EditorComponentProps) => {
     // #endregion
 
     // #region Monitor form changes
+    watchHasPendingEdits.current = reactiveUtils.watch(() => (wf as any)?.hasPendingEdits, (hasPendingEdits) => {
+      if (!hasPendingEdits && latestFormChange.current) {
+        setFormChange(false)
+      }
+    }, { initial: true })
     watchFeatureFormRef.current = reactiveUtils.watch(() => wf?.data?.viewModel?.formViewModel, (formViewModel) => {
       if (!formViewModel) {
         setFormChange(false)
@@ -329,7 +351,7 @@ const EditorComponent = (props: EditorComponentProps) => {
       }
     }, { initial: true })
     // #endregion
-  }, [batchEditing, jimuMapView])
+  }, [batchEditing, jimuMapView, latestFormChange])
 
   const previousBatchEditing = hooks.usePrevious(batchEditing)
   React.useEffect(() => {
@@ -352,6 +374,7 @@ const EditorComponent = (props: EditorComponentProps) => {
     return () => {
       selectionChangeHandleRef.current?.remove?.()
       watchCandidatesRef.current?.remove?.()
+      watchHasPendingEdits.current?.remove?.()
       watchFeatureFormRef.current?.remove?.()
     }
   }, [])
@@ -380,6 +403,7 @@ const EditorComponent = (props: EditorComponentProps) => {
           onarcgisReady={handleReady}
           onarcgisPropertyChange={handlePropertyChange}
           onarcgisSketchUpdate={handleSketchUpdate}
+          onarcgisSketchCreate={handleSketchCreate}
         ></arcgis-editor>
       </div>}
       {!mapWidgetId && <WidgetPlaceholder

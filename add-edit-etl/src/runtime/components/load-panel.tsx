@@ -7,8 +7,9 @@ import { transformRecord, validateMapping, analyzeRecords } from '../etl/transfo
 import { readSourceRecords } from '../etl/schema'
 import { buildAddFeatures, loadIntoTarget, type SourceRow } from '../etl/apply'
 import { __locale, __setIntl } from '../i18n-t'
+import { isAbortError } from '../etl/query-utils'
 
-const { useState, useMemo, useCallback } = React
+const { useState, useMemo, useCallback, useEffect, useRef } = React
 
 type Phase = 'idle' | 'reading' | 'transforming' | 'writing' | 'done'
 
@@ -43,6 +44,12 @@ const LoadPanel = (props: Props) => {
   const [previewAttrs, setPreviewAttrs] = useState<Record<string, unknown> | null>(null)
   const [qa, setQa] = useState<QAReport | null>(null)
   const [qaBusy, setQaBusy] = useState(false)
+  // Latest result, read out by screen readers (the progress card is gone by then).
+  const [announcement, setAnnouncement] = useState('')
+  // In-flight load and data check; both stop when the widget unmounts.
+  const loadAbort = useRef<AbortController | null>(null)
+  const qaAbort = useRef<AbortController | null>(null)
+  useEffect(() => () => { loadAbort.current?.abort(); qaAbort.current?.abort() }, [])
 
   const loadMode: LoadMode = mapping.load?.mode || 'insert'
   const keyField = mapping.load?.keyField || ''
@@ -54,17 +61,23 @@ const LoadPanel = (props: Props) => {
   const busy = phase !== 'idle' && phase !== 'done'
 
   const doQa = useCallback(async () => {
+    qaAbort.current?.abort()
+    const ac = new AbortController()
+    qaAbort.current = ac
     setQa(null)
     setQaBusy(true)
     try {
-      const raw = await readSourceRecords(sourceDs)
+      const raw = await readSourceRecords(sourceDs, undefined, ac.signal)
       const rows = raw.map(r => r.attributes)
-      setQa(analyzeRecords(rows, mapping, targetFields, keyField || undefined))
+      const report = analyzeRecords(rows, mapping, targetFields, keyField || undefined)
+      setQa(report)
+      setAnnouncement(translate('qaTitle', { rows: fmt(report.rows), warnings: fmt(report.warnings) }))
     } catch (e) {
+      if (isAbortError(e)) return
       setQa({ rows: 0, fields: [], duplicateKeysInSource: [], warnings: 0 })
     }
     setQaBusy(false)
-  }, [sourceDs, mapping, targetFields, keyField])
+  }, [sourceDs, mapping, targetFields, keyField, translate])
 
   const downloadFailedCsv = useCallback(() => {
     if (!result) return
@@ -106,11 +119,15 @@ const LoadPanel = (props: Props) => {
   }, [sourceDs, mapping, targetFields])
 
   const doLoad = useCallback(async () => {
+    loadAbort.current?.abort()
+    const ac = new AbortController()
+    loadAbort.current = ac
     setResult(null)
+    setAnnouncement('')
     setProgress({ done: 0, total: 0 })
     try {
       setPhase('reading')
-      const raw = await readSourceRecords(sourceDs)
+      const raw = await readSourceRecords(sourceDs, undefined, ac.signal)
       const rows: SourceRow[] = raw.map(r => ({ attributes: r.attributes, geometry: r.geometry }))
 
       setPhase('transforming')
@@ -123,15 +140,19 @@ const LoadPanel = (props: Props) => {
         mode: loadMode,
         keyField: loadMode !== 'insert' ? keyField : undefined,
         keyIsString: keyFieldDef ? (keyFieldDef.esriType === 'esriFieldTypeString' || keyFieldDef.esriType === 'esriFieldTypeGUID' || keyFieldDef.esriType === 'esriFieldTypeGlobalID') : true,
-        onProgress: (done, total) => setProgress({ done, total })
+        onProgress: (done, total) => setProgress({ done, total }),
+        signal: ac.signal
       })
       setResult(res)
+      setAnnouncement(translate('loadDone', { ok: res.succeeded, attempted: res.attempted, failed: res.failed }))
       onLoaded?.(res)
     } catch (e) {
+      // Stopped because the widget closed: not a failed load.
+      if (isAbortError(e)) { setPhase('idle'); return }
       setResult({ attempted: 0, succeeded: 0, failed: 0, rows: [{ index: -1, ok: false, error: (e as Error).message }], addedObjectIds: [] })
     }
     setPhase('done')
-  }, [sourceDs, targetDs, mapping, targetSchema, targetFields, chunkSize, loadMode, keyField, keyFieldDef, onLoaded])
+  }, [sourceDs, targetDs, mapping, targetSchema, targetFields, chunkSize, loadMode, keyField, keyFieldDef, onLoaded, translate])
 
   const determinate = phase === 'writing' && progress.total > 0
   const pct = determinate ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0
@@ -145,6 +166,7 @@ const LoadPanel = (props: Props) => {
 
   return (
     <div css={style} className='etl-load-panel'>
+      <div className='sr-only' role='status' aria-live='polite' aria-atomic='true'>{announcement}</div>
       {errors.length > 0 && (
         <Alert type='error' className='mb-2' withIcon text={translate('validationErrors')} open>
           <ul>{errors.map((e, i) => <li key={i}>{e.message}</li>)}</ul>
@@ -339,6 +361,10 @@ const style = css`
   @keyframes pc-slide {
     0% { transform: translateX(-120%); }
     100% { transform: translateX(320%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pc-fill { transition: none; }
+    .pc-track.indeterminate .pc-fill { animation: none; width: 100%; opacity: 0.45; }
   }
   .pc-sub {
     margin-top: 6px;

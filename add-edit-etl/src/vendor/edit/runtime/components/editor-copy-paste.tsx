@@ -104,7 +104,7 @@ function CopyPastePanel (props: CopyPastePanelProps) {
       return allFeatures
     })
     features.forEach((graphic) => {
-      const layer = graphic.layer as ClipboardSupportedLayer
+      const layer = (graphic?.origin as any)?.layer as ClipboardSupportedLayer
       if (!layer) return
       copyData.push({
         graphic,
@@ -303,9 +303,11 @@ function CopyPastePanel (props: CopyPastePanelProps) {
     const action = appActions.requestAutoControlMapWidget(mapWidgetId, widgetId)
     getAppStore().dispatch(action)
     jimuMapView.clearSelectedFeatures()
-    setTimeout(() => {
+    void reactiveUtils.whenOnce(() => !editor?.activeWorkflow).then(() => {
       editor.cancelSelectionTool()
-    }, 50)
+    }).catch((err) => {
+      console.error('Failed to cancel selection tool', err)
+    })
     if (pasteComponent) {
       await pasteComponent.showClipboardItems(true)
       await pasteComponent.startMoveClipboard(true)
@@ -332,11 +334,17 @@ function CopyPastePanel (props: CopyPastePanelProps) {
     }
   }, [onStepChange, releaseControl, requestControl, step])
 
-  React.useEffect(() => {
-    return () => {
-      void releaseControl()
-    }
-  }, [releaseControl])
+  hooks.useUnmount(() => {
+    onStepChange('ready')
+    void (async () => {
+      try {
+        await pasteComponent?.reset()
+        await releaseControl()
+      } finally {
+        await pasteComponent?.destroy()
+      }
+    })()
+  })
 
   const clipboardEmpty = !clipboardItems || clipboardItems.length === 0
   const noSelection = !Array.isArray(selectedFeatures) || selectedFeatures.length === 0
@@ -347,7 +355,7 @@ function CopyPastePanel (props: CopyPastePanelProps) {
     let selectionFromMultiLayers = false
     if (noSelection) return [unsupportedLayers, selectionFromMultiLayers]
     selectedFeatures.forEach((graphic) => {
-      const layer = graphic?.layer
+      const layer = (graphic?.origin as any)?.layer
       const layerType = layer?.type
       if (layer && layerType && !['feature', 'subtype-group', 'subtype-sublayer'].includes(layerType)) {
         !unsupportedLayers.includes(layer) && unsupportedLayers.push(layer)
@@ -400,6 +408,7 @@ function CopyPastePanel (props: CopyPastePanelProps) {
       </div>
     }
     <arcgis-paste
+      autoDestroyDisabled
       view={jimuMapView?.view}
       alwaysShowFeatureForm
       pasteWithMultipleLayersEnabled={false}

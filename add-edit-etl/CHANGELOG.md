@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 1.24.0 (2026-12-04)
+
+- Changed: the vendored Esri Edit and Add Data runtime code (`src/vendor/edit`, `src/vendor/add-data`) is updated to the copies that ship with Experience Builder 1.22. Esri's settings code under `src/vendor/*/setting` and its new AI assistant files are not copied; this widget does not use them.
+- Fixed (from Esri's 1.22 Edit): selecting several features and pasting now read the layer from `graphic.origin.layer`, so selected features keep their layer on Maps SDK 5.x. Fields hidden in the form configuration are now hidden instead of only read-only. Subtype group layers take edit privileges and item info from the parent layer and refresh the right data source after an edit. The unsaved-changes prompt now counts a newly drawn shape and clears once the edits are saved. Paste waits for the active edit to finish instead of a fixed delay and cleans up when the panel closes.
+- Added (from Esri's 1.22 Add Data): a clear message for a corrupted shapefile, a tile matrix set picker for WMTS URLs, reworked WMS and WFS layer pickers, and knowledge graph layers in item search.
+- Not changed: the attribute form still uses the SDK `FeatureForm` and `BatchAttributeForm` classes, because Esri's own 1.22 Edit widget still does.
+- Docs: READMEs updated for Experience Builder 1.22.
+- Esri check (Maps SDK, authentication and accessibility guidance):
+  - Update and upsert key lookup: the key field must be a plain field name and numeric keys must be real numbers. A value that is not is left out of the query instead of being pasted into the SQL. The lookup moved to `src/runtime/etl/query-utils.ts`.
+  - Cancelling: zoom to features passes an AbortSignal to the extent query and to the map, and a new zoom cancels the one in flight. Load and Check data stop when the widget closes. A cancelled zoom is no longer logged or sent to telemetry as an error.
+  - Load and Check data results are now read out by screen readers.
+  - The progress bar stops animating when the system asks for reduced motion.
+  - Six error messages moved from code into `translations/default.ts`.
+  - Tests: `tests/esri-check.test.ts` (16 tests).
+
 ## 1.23.0 (2026-11-23)
 
 - Changed: the vendored Esri Edit widget source (`src/vendor/edit`) is updated to the copy that ships with Experience Builder 1.21. The geometry editor now runs on the `<arcgis-editor>` web component instead of the `Editor` widget class. Copy and paste uses the component's events. No settings change, no config change.

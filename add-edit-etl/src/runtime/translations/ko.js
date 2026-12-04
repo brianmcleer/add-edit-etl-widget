@@ -214,7 +214,13 @@ System.register([], function (e) {
         applyEditsFailed: "applyEdits 실패",
         unknownError: "알 수없는 오류",
         unserializableError: "unserializable 오류",
-        layerReportsValue1: "[레이어 보고서: {value1}·"
+        layerReportsValue1: "[레이어 보고서: {value1}·",
+        noEditableTarget: "Could not find an editable feature layer for the target set by the app author.",
+        keyQueryFailed: "Could not look up existing features by key: {message}",
+        invalidKeyField: "The key field \"{field}\" is not a plain field name.",
+        noKeyMatch: "No existing feature matches key \"{key}\" (update only).",
+        xmlNotValid: "The file is not valid XML.",
+        xmlNotMapping: "This is not a field mapping file (it needs a fieldMapping root element)."
       })
     }
   }

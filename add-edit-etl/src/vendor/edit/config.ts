@@ -10,6 +10,9 @@ export enum EditModeType {
 }
 
 export enum LayerHonorModeType {
+  // Webmap is used for both "Atrribute only" and "Interact with a Map widget" modes.
+  // In "Attribute only" mode, it means honoring the layer's settings. For backward compatibility, we won't change this naming.
+  // In "Interact with a Map widget" mode, it means honoring the web map's settings.
   Webmap = 'WEBMAP',
   Custom = 'CUSTOM'
 }
@@ -44,6 +47,9 @@ export interface LayersConfig {
   showFields: FieldSchema[]
   groupedFields: TreeFields[]
   layerHonorMode: LayerHonorModeType
+  // If true, use popup settings in webmap, otherwise use form settings in webmap.
+  // This property only takes effect when layerHonorMode is Webmap.
+  usePopupSettings?: boolean
 }
 
 export interface MapViewConfig {
@@ -67,6 +73,7 @@ export interface Config {
   defaultSelfEnabled?: boolean
   defaultFeatureEnabled?: boolean
   defaultSnapLayers?: string[]
+  snappingTolerance?: number
   description: string // feature form
   noDataMessage: string // feature form
   snapSettingMode: SnapSettingMode

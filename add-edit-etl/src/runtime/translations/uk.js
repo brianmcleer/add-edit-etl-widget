@@ -214,7 +214,13 @@ System.register([], function (e) {
         applyEditsFailed: "ПодатиРедагування не вдалося",
         unknownError: "Невідома помилка",
         unserializableError: "несеріалізована помилка",
-        layerReportsValue1: "[шарові звіти: {value1}до"
+        layerReportsValue1: "[шарові звіти: {value1}до",
+        noEditableTarget: "Could not find an editable feature layer for the target set by the app author.",
+        keyQueryFailed: "Could not look up existing features by key: {message}",
+        invalidKeyField: "The key field \"{field}\" is not a plain field name.",
+        noKeyMatch: "No existing feature matches key \"{key}\" (update only).",
+        xmlNotValid: "The file is not valid XML.",
+        xmlNotMapping: "This is not a field mapping file (it needs a fieldMapping root element)."
       })
     }
   }

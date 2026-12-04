@@ -4,7 +4,6 @@ import SketchTooltipOptions from '@arcgis/core/views/interactive/sketch/SketchTo
 import SketchLabelOptions from '@arcgis/core/views/interactive/sketch/SketchLabelOptions'
 import SnappingOptions from '@arcgis/core/views/interactive/snapping/SnappingOptions'
 import FeatureSnappingLayerSource from '@arcgis/core/views/interactive/snapping/FeatureSnappingLayerSource'
-import type { ResourceHandle } from '@arcgis/core/core/Handles'
 import type SubtypeGroupLayer from '@arcgis/core/layers/SubtypeGroupLayer'
 import type FeatureLayer from '@arcgis/core/layers/FeatureLayer'
 import type SubtypeSublayer from '@arcgis/core/layers/support/SubtypeSublayer'
@@ -24,10 +23,11 @@ interface UseEditorOptions {
   jimuMapView: JimuMapView
   canEditFeature: boolean
   editor: HTMLArcgisEditorElement
+  isPasting: boolean
 }
 
 const useEditor = (options: UseEditorOptions) => {
-  const { config, jimuMapView, canEditFeature, editor } = options
+  const { config, jimuMapView, canEditFeature, editor, isPasting } = options
   const { mapViewsConfig, relatedRecords, liveDataEditing } = config
 
   const [editorLayerInfos, setEditorLayerInfos] = React.useState<EditorLayerInfo[]>([])
@@ -156,7 +156,7 @@ const useEditor = (options: UseEditorOptions) => {
     }
   }, [jimuMapView, updateEditorLayerInfosRef])
 
-  const { selfSnapping, featureSnapping, gridSnapping = false, defaultSelfEnabled, defaultFeatureEnabled, defaultGridEnabled = false, snapSettingMode, defaultSnapLayers, tooltip, defaultTooltipEnabled = false, segmentLabel = true, defaultSegmentLabelEnabled = false, templateFilter, initialReshapeMode, advancedEditingTools = true, splitButton = true, mergeButton = true, batchEditing = false } = config
+  const { selfSnapping, featureSnapping, gridSnapping = false, defaultSelfEnabled, defaultFeatureEnabled, defaultGridEnabled = false, snapSettingMode, defaultSnapLayers, snappingTolerance = 5, tooltip, defaultTooltipEnabled = false, segmentLabel = true, defaultSegmentLabelEnabled = false, templateFilter, initialReshapeMode, advancedEditingTools = true, splitButton = true, mergeButton = true, batchEditing = false } = config
 
   React.useEffect(() => {
     if (!editor || !jimuMapView?.view || editor.view !== jimuMapView.view) return
@@ -177,9 +177,10 @@ const useEditor = (options: UseEditorOptions) => {
       selfEnabled: defaultSelfEnabled,
       featureEnabled: defaultFeatureEnabled,
       gridEnabled: defaultGridEnabled && gridSnapping,
-      featureSources: featureSources
+      featureSources: featureSources,
+      distance: snappingTolerance,
     })
-  }, [defaultFeatureEnabled, defaultGridEnabled, defaultSelfEnabled, defaultSnapLayers, editor, gridSnapping, jimuMapView])
+  }, [defaultFeatureEnabled, defaultGridEnabled, defaultSelfEnabled, defaultSnapLayers, editor, gridSnapping, jimuMapView, snappingTolerance])
 
   const editorProps = React.useMemo(() => {
     const flexibleMode = snapSettingMode === SnapSettingMode.Flexible
@@ -217,17 +218,22 @@ const useEditor = (options: UseEditorOptions) => {
     return props
   }, [advancedEditingTools, batchEditing, editorLayerInfos, featureSnapping, gridSnapping, initialReshapeMode, mergeButton, segmentLabel, selfSnapping, showUpdateBtn, snapSettingMode, splitButton, templateFilter, tooltip])
 
+  const isPastingRef = hooks.useLatest(isPasting)
   const updateDataSource = React.useCallback(async (
     layer: SubtypeGroupLayer | FeatureLayer,
     event: EditsResultEvent
   ) => {
+    // Copy-paste has its own update data source logic, skip when pasting
+    if (isPastingRef.current) return
+
     // Only update data source when editing or adding
     const dsId = jimuMapView.getDataSourceIdByAPILayer(layer)
     const ds = getDataSourceById(dsId)
     if (!ds) return
+    let subtypeSublayer: SubtypeSublayer = null
     const addIds = event.addedFeatures.map(f => f.objectId)
-    let addFeatures = []
-    if (addIds.length > 0) {
+    let addFeatures: Graphic[] = (event as any).edits?.addFeatures || []
+    if (addIds.length > 0 && addFeatures.length === 0) {
       const addFeatureSet = await layer.queryFeatures({
         objectIds: addIds,
         outFields: ['*'],
@@ -235,14 +241,17 @@ const useEditor = (options: UseEditorOptions) => {
       })
       addFeatures = addFeatureSet?.features || []
     }
+    if (addFeatures.length > 0 && layer.type === 'subtype-group') {
+      subtypeSublayer = layer.findSublayerForFeature(addFeatures[0]) || (addFeatures[0] as any).sourceLayer
+    }
 
     const updateIds = event.updatedFeatures.map(f => f.objectId)
     // For a single update, optimistically trigger one update first to reduce source version change lag.
     if (updateIds.length === 1) {
       updateDataSourceAfterEdit(ds, { updateFeatures: [new Graphic({attributes: {objectId: updateIds[0]}})] })
     }
-    let updateFeatures = []
-    if (updateIds.length > 0) {
+    let updateFeatures: Graphic[] = (event as any).edits?.updateFeatures || []
+    if (updateIds.length > 0 && updateFeatures.length === 0) {
       const updateFeatureSet = await layer.queryFeatures({
         objectIds: updateIds,
         outFields: ['*'],
@@ -250,31 +259,52 @@ const useEditor = (options: UseEditorOptions) => {
       })
       updateFeatures = updateFeatureSet?.features || []
     }
-    const deleteFeatures = event.deletedFeatures.map(f => ({objectId: f.objectId}))
+    if (updateFeatures.length > 0 && layer.type === 'subtype-group') {
+      subtypeSublayer = layer.findSublayerForFeature(updateFeatures[0]) || (updateFeatures[0] as any).sourceLayer
+    }
+    const deleteIds = event.deletedFeatures.map(f => f.objectId)
+    let deleteFeatures: Graphic[] = (event as any).edits?.deleteFeatures || []
+    if (deleteIds.length > 0 && deleteFeatures.length === 0) {
+      deleteFeatures = deleteIds.map(id => new Graphic({attributes: {objectId: id}}))
+    }
+    if (deleteFeatures.length > 0 && layer.type === 'subtype-group') {
+      subtypeSublayer = layer.findSublayerForFeature(deleteFeatures[0]) || (deleteFeatures[0] as any).sourceLayer
+    }
     updateDataSourceAfterEdit(ds, { addFeatures, updateFeatures, deleteFeatures})
-  }, [jimuMapView])
+    if (subtypeSublayer) {
+      const subtypeSublayerDsId = jimuMapView.getDataSourceIdByAPILayer(subtypeSublayer)
+      const subtypeSublayerDs = getDataSourceById(subtypeSublayerDsId)
+      if (subtypeSublayerDs) {
+        updateDataSourceAfterEdit(subtypeSublayerDs, { addFeatures, updateFeatures, deleteFeatures})
+      }
+    }
+  }, [jimuMapView, isPastingRef])
   React.useEffect(() => {
-    const handles: ResourceHandle[] = []
+    const layers: Array<FeatureLayer | SubtypeGroupLayer> = []
     for (const layerInfo of editorLayerInfos) {
       if (!layerInfo.enabled) continue
       const editorLayer = layerInfo.layer
       if (editorLayer.type === 'subtype-sublayer') {
         const subtypeGrouplayer = editorLayer.parent
+        if (!subtypeGrouplayer || subtypeGrouplayer.hasHandles('edits')) continue
         const handle = subtypeGrouplayer?.on('edits', (event) => {
           updateDataSource(subtypeGrouplayer, event)
         })
-        handles.push(handle)
+        subtypeGrouplayer?.addHandles(handle, 'edits')
+        layers.push(subtypeGrouplayer)
       } else {
         const featureLayer = editorLayer as FeatureLayer
+        if (!featureLayer || featureLayer.hasHandles('edits')) continue
         const handle = featureLayer.on('edits', (event) => {
           updateDataSource(featureLayer, event)
         })
-        handles.push(handle)
+        featureLayer.addHandles(handle, 'edits')
+        layers.push(featureLayer)
       }
     }
     return () => {
-      for (const handle of handles) {
-        handle.remove()
+      for (const layer of layers) {
+        layer.removeHandles('edits')
       }
     }
   }, [editorLayerInfos, updateDataSource])

@@ -214,7 +214,13 @@ System.register([], function (e) {
         applyEditsFailed: "applyEdits a échoué",
         unknownError: "erreur inconnue",
         unserializableError: "Erreur non sérialisable",
-        layerReportsValue1: "[rapports de couche: {value1}- Oui"
+        layerReportsValue1: "[rapports de couche: {value1}- Oui",
+        noEditableTarget: "Could not find an editable feature layer for the target set by the app author.",
+        keyQueryFailed: "Could not look up existing features by key: {message}",
+        invalidKeyField: "The key field \"{field}\" is not a plain field name.",
+        noKeyMatch: "No existing feature matches key \"{key}\" (update only).",
+        xmlNotValid: "The file is not valid XML.",
+        xmlNotMapping: "This is not a field mapping file (it needs a fieldMapping root element)."
       })
     }
   }

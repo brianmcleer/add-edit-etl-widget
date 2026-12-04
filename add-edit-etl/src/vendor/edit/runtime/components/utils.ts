@@ -1,8 +1,8 @@
 import {
   dataSourceUtils, esri, type ImmutableArray, privilegeUtils, ServiceManager, SessionManager,
-  type SubtypeSublayerDataSource, type ArcGISQueriableDataSource, type FeatureDataRecord,
+  type SubtypeSublayerDataSource, type SubtypeGroupLayerDataSource, type ArcGISQueriableDataSource, type FeatureDataRecord,
   type FeatureLayerDataSource, type DataSource, ExBAddedJSAPIProperties, type DataRecord,
-  css, React
+  css, React, DataSourceTypes
 } from 'jimu-core'
 import { hooks as uiHooks } from 'jimu-ui'
 import type { JimuMapView, JimuLayerView } from 'jimu-arcgis'
@@ -25,6 +25,7 @@ import { type LayersConfig, type TreeFields, LayerHonorModeType } from '../../co
 import { type SupportedLayer, type SupportedDataSource, constructConfig, getEditHiddenFields, getDsPrivileges, getFlatFormElements } from '../../utils'
 import type { LayerInfo } from './feature-form-component'
 import { useTheme } from 'jimu-theme'
+import { convertPopupTemplateToFormTemplate } from './popup-to-form'
 
 export interface EditFeatures {
   [dsId: string]: FeatureDataRecord[]
@@ -94,7 +95,10 @@ export const getPrivilege = async () => {
 }
 
 export const getIsAdvancedPermission = async (dataSource: SupportedDataSource): Promise<boolean> => {
-  const layerItemInfo = await dataSource?.fetchItemInfo().then((info: IItem) => {
+  const itemDataSource = dataSource?.type === DataSourceTypes.SubtypeSublayer
+    ? (dataSource.getMainDataSource() as SubtypeSublayerDataSource).parentDataSource as SubtypeGroupLayerDataSource
+    : dataSource
+  const layerItemInfo = await itemDataSource?.fetchItemInfo().then((info: IItem) => {
     return info
   }).catch(err => {
     console.error(err)
@@ -217,7 +221,8 @@ export const constructFormElements = (groupedFields: TreeFields[], hiddenFields:
             label: ele.alias || ele.name
           })
           fieldElement.description = ele.subDescription || ele.description
-          fieldElement.editableExpression = ele.editAuthority && !fieldElement.valueExpression ? 'editableTrue' : 'editableFalse'
+          fieldElement.visibilityExpression = 'booleanTrue'
+          fieldElement.editableExpression = ele.editAuthority && !fieldElement.valueExpression ? 'booleanTrue' : 'booleanFalse'
           return fieldElement
         })
       })
@@ -228,7 +233,8 @@ export const constructFormElements = (groupedFields: TreeFields[], hiddenFields:
         label: item?.alias || item?.name
       })
       fieldElement.description = item.subDescription || item?.description
-      fieldElement.editableExpression = item.editAuthority && !fieldElement.valueExpression ? 'editableTrue' : 'editableFalse'
+      fieldElement.visibilityExpression = 'booleanTrue'
+      fieldElement.editableExpression = item.editAuthority && !fieldElement.valueExpression ? 'booleanTrue' : 'booleanFalse'
       return fieldElement
     }
   })
@@ -237,19 +243,22 @@ export const constructFormElements = (groupedFields: TreeFields[], hiddenFields:
 
 export const constructExpressionInfos = (expressionInfos: ExpressionInfo[]) => {
   const infos: ExpressionInfo[] = [...(expressionInfos || [])]
-  infos.push(new ExpressionInfo({ name: 'editableTrue', expression: 'true' }))
-  infos.push(new ExpressionInfo({ name: 'editableFalse', expression: 'false' }))
+  infos.push(new ExpressionInfo({ name: 'booleanTrue', expression: 'true' }))
+  infos.push(new ExpressionInfo({ name: 'booleanFalse', expression: 'false' }))
   return infos
 }
 
-const constructFormTemplate = (
+export const constructFormTemplate = async (
   editorUseLayer: FeatureLayer | SubtypeSublayer,
   layerConfig: LayersConfig,
   relatedRecords: boolean,
   hiddenFields: string[]
 ) => {
-  const { groupedFields, layerHonorMode } = layerConfig
-  const originalFormTemplate = editorUseLayer.formTemplate
+  const { groupedFields, layerHonorMode, usePopupSettings } = layerConfig
+  let originalFormTemplate = editorUseLayer.formTemplate
+  if (usePopupSettings) {
+    originalFormTemplate = await convertPopupTemplateToFormTemplate(editorUseLayer)
+  }
   const editorFormTemplate: FormTemplate = originalFormTemplate ? originalFormTemplate.clone() : new FormTemplate()
   const fieldElements = getFlatFormElements(originalFormTemplate?.elements).filter((e): e is FieldElement => e.type === 'field')
   let expressionInfosConstructed = false
@@ -266,7 +275,7 @@ const constructFormTemplate = (
           editorFormTemplate.expressionInfos = constructExpressionInfos(editorFormTemplate.expressionInfos)
           expressionInfosConstructed = true
         }
-        element.editableExpression = 'editableFalse'
+        element.visibilityExpression = 'booleanFalse'
       }
     }
   }
@@ -312,7 +321,8 @@ export const getEditorLayerInfo = async (
   let showUpdateBtn = false
   let editorLayerInfo: EditorLayerInfo
   const editorUseLayer = jimuLayerView.layer as FeatureLayer | SubtypeSublayer
-  const fullEditingPrivileges = (editorUseLayer as any)?.userHasFullEditingPrivileges
+  const privilegeLayer = editorUseLayer.type === 'subtype-sublayer' ? editorUseLayer.parent : editorUseLayer
+  const fullEditingPrivileges = (privilegeLayer as any)?.userHasFullEditingPrivileges
   const isAdvancedPermission = await getIsAdvancedPermission(dataSource)
   const layerEditingEnabled = editorUseLayer.editingEnabled
   let editorLayerConfig = layerConfig
@@ -321,7 +331,7 @@ export const getEditorLayerInfo = async (
   }
   const layerDefinition = dataSource.getLayerDefinition()
   const hiddenFields = getEditHiddenFields(layerDefinition)
-  const usedFormTemplate = constructFormTemplate(editorUseLayer, editorLayerConfig, relatedRecords, hiddenFields)
+  const usedFormTemplate = await constructFormTemplate(editorUseLayer, editorLayerConfig, relatedRecords, hiddenFields)
   if (isAdvancedPermission || fullEditingPrivileges) {
     showUpdateBtn = true
     editorLayerInfo = {

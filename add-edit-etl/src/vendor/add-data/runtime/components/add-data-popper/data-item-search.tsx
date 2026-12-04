@@ -24,7 +24,22 @@ export interface DataItemSearchProps {
 
 const { useMemo, useState } = React
 const { useSelector } = ReactRedux
-const SupportedItemTypes = Immutable([JimuSupportedItemTypes.FeatureService, JimuSupportedItemTypes.MapService, JimuSupportedItemTypes.SceneService, JimuSupportedItemTypes.FeatureCollection, JimuSupportedItemTypes.ImageService, JimuSupportedItemTypes.VectorTileService, JimuSupportedItemTypes.CSV, JimuSupportedItemTypes.GeoJSON, JimuSupportedItemTypes.KML, JimuSupportedItemTypes.WFS, JimuSupportedItemTypes.WMS, JimuSupportedItemTypes.WMTS, JimuSupportedItemTypes.GroupLayer])
+export const addDataSupportedItemTypes = Immutable([
+  JimuSupportedItemTypes.FeatureService,
+  JimuSupportedItemTypes.MapService,
+  JimuSupportedItemTypes.SceneService,
+  JimuSupportedItemTypes.KnowledgeGraphLayer,
+  JimuSupportedItemTypes.FeatureCollection,
+  JimuSupportedItemTypes.ImageService,
+  JimuSupportedItemTypes.VectorTileService,
+  JimuSupportedItemTypes.CSV,
+  JimuSupportedItemTypes.GeoJSON,
+  JimuSupportedItemTypes.KML,
+  JimuSupportedItemTypes.WFS,
+  JimuSupportedItemTypes.WMS,
+  JimuSupportedItemTypes.WMTS,
+  JimuSupportedItemTypes.GroupLayer
+])
 
 export const DataItemSearch = (props: DataItemSearchProps) => {
   const { className = '', widgetId, multiDataOptions, portalUrl, nextOrder, onChange, itemCategoriesInfo, displayedItemTypeCategories } = props
@@ -64,7 +79,7 @@ export const DataItemSearch = (props: DataItemSearchProps) => {
 
   return <div className={`data-item-search w-100 h-100 ${className}`} css={style}>
     <ItemSelector
-      mode={ItemSelectorMode.Simple} itemType={SupportedItemTypes} itemTypeCategory={displayedItemTypeCategories} portalUrl={portalUrl} isMultiple={true}
+      mode={ItemSelectorMode.Simple} itemType={addDataSupportedItemTypes} itemTypeCategory={displayedItemTypeCategories} portalUrl={portalUrl} isMultiple={true}
       onSelect={onSelect} onRemove={onRemove}
       selectedItems={selectedItems} loadingItems={loadingItems}
       itemCategoriesInfo={shouldBeDisplayedItemCategoriesInfo}
@@ -72,7 +87,7 @@ export const DataItemSearch = (props: DataItemSearchProps) => {
   </div>
 }
 
-async function getDsJsonFromItem (dsId: string, item: IItemWithPortalUrl): Promise<DataSourceJson> {
+export async function getDsJsonFromItem (dsId: string, item: IItemWithPortalUrl): Promise<DataSourceJson> {
   try {
     if (!item) {
       return Promise.resolve(null)

@@ -8,6 +8,7 @@ import defaultMessages from '../../translations/default'
 import type { DataOptions, FeatureCollection, LayerInFeatureCollection } from '../../types'
 import { getNextAddedDataId, isIOSDevice, preventDefault } from '../../utils'
 import { useTheme } from 'jimu-theme'
+import { shouldStopUploadForCorruptedShapefile } from './shapefile-analyze-utils'
 
 export interface DataFileUploadProps {
   className?: string
@@ -59,6 +60,7 @@ enum UploadFileError {
   ExceedMaxSize = 'exceedMaxSizeError',
   ExceedMaxRecords = 'exceedMaxRecordsError',
   NoValidData = 'fileHasNoValidData',
+  CorruptedShapefile = 'corruptedShapefileError',
   ExceedMaxFileNumber = 'exceedMaxFileNumberError'
 }
 
@@ -67,7 +69,8 @@ const UploadFileErrorToMultiFilesError = new Map([
   [UploadFileError.FailedToUpload, 'multiFilesFailedToUploadError'],
   [UploadFileError.ExceedMaxSize, 'multiFilesExceedMaxSizeError'],
   [UploadFileError.ExceedMaxRecords, 'multiFilesExceedMaxRecordsError'],
-  [UploadFileError.NoValidData, 'multiFilesHasNoValidData']
+  [UploadFileError.NoValidData, 'multiFilesHasNoValidData'],
+  [UploadFileError.CorruptedShapefile, 'multiFilesCorruptedShapefileError']
 ])
 
 const MAX_RECORD_COUNT = 4000
@@ -306,6 +309,8 @@ export const DataFileUpload = (props: DataFileUploadProps) => {
       return UploadFileError.ExceedMaxRecords
     } else if (err.message === UploadFileError.NoValidData) {
       return UploadFileError.NoValidData
+    } else if (err.message === UploadFileError.CorruptedShapefile) {
+      return UploadFileError.CorruptedShapefile
     } else {
       return UploadFileError.FailedToUpload
     }
@@ -698,11 +703,18 @@ async function generateFeatureCollection (fileInfo: FileInfo, portalUrl: string)
         enableGlobalGeocoding: true,
         sourceLocale: getAppStore().getState().appContext?.locale ?? 'en' // TODO: use org geocode service
       }))
-      const analyzeResponse = await esriRequest(analyzeUrl, {
-        body: fileInfo.data,
-        method: 'post'
-      })
-      fileInfo.data.delete('analyzeParameters')
+      let analyzeResponse: any
+      try {
+        analyzeResponse = await esriRequest(analyzeUrl, {
+          body: fileInfo.data,
+          method: 'post'
+        })
+      } finally {
+        fileInfo.data.delete('analyzeParameters')
+      }
+      if (shouldStopUploadForCorruptedShapefile(fileInfo.type === SupportedFileTypes.Shapefile, analyzeResponse?.data)) {
+        throw new Error(UploadFileError.CorruptedShapefile)
+      }
       publishParameters = analyzeResponse?.data?.publishParameters
     }
   }

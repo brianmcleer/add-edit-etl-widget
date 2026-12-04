@@ -17,6 +17,9 @@ import { transformRecord } from './transform-engine'
 import { buildGeometryForRecord } from './geometry'
 import type { FieldMappingConfig, Schema, LoadResult, SchemaField, TransformReportRow } from './types'
 import { __t, __tc } from '../i18n-t'
+import { fetchExistingKeys, isAbortError, isPlainFieldName, throwIfAborted } from './query-utils'
+
+export { fetchExistingKeys } from './query-utils'
 
 export interface SourceRow {
   attributes: Record<string, unknown>
@@ -65,6 +68,8 @@ export interface LoadOptions {
   keyField?: string
   /** whether the key field is a string type (for SQL quoting). */
   keyIsString?: boolean
+  /** stops the load between chunks and cancels the key lookup query. */
+  signal?: AbortSignal
 }
 
 /** Resolve a usable JSAPI FeatureLayer from a jimu data source. */
@@ -85,48 +90,6 @@ async function resolveTargetLayer (targetDs: FeatureLayerDataSource): Promise<Es
 function hasApplyEdits (layer: any): layer is EsriFeatureLayer {
   return !!layer && typeof layer.applyEdits === 'function'
 }
-
-/** SQL-quote a key value for a where clause. */
-function sqlLiteral (v: unknown, isString: boolean): string {
-  if (isString) return "'" + String(v).replace(/'/g, "''") + "'"
-  return String(v)
-}
-
-/**
- * Query the target service for existing features whose key field matches any
- * incoming key, returning key -> objectId. Batched IN clauses keep the where
- * length sane. Per the JS SDK, FeatureLayer.queryFeatures queries the service
- * directly, so this sees all existing rows, not just drawn ones.
- */
-export async function fetchExistingKeys (
-  layer: EsriFeatureLayer,
-  keyField: string,
-  keys: unknown[],
-  keyIsString: boolean
-): Promise<Map<string, number | string>> {
-  const found = new Map<string, number | string>()
-  const oidField = (layer as any).objectIdField || 'OBJECTID'
-  const unique = Array.from(new Set(keys.filter(k => k !== null && k !== undefined && k !== '').map(k => String(k))))
-  const batchSize = 300
-  for (let i = 0; i < unique.length; i += batchSize) {
-    const batch = unique.slice(i, i + batchSize)
-    const where = `${keyField} IN (${batch.map(k => sqlLiteral(k, keyIsString)).join(',')})`
-    const q = (layer as any).createQuery()
-    q.where = where
-    q.outFields = [oidField, keyField]
-    q.returnGeometry = false
-    const res = await (layer as any).queryFeatures(q)
-    for (const f of res?.features || []) {
-      const k = f.attributes?.[keyField]
-      const oid = f.attributes?.[oidField]
-      if (k !== null && k !== undefined && oid !== null && oid !== undefined && !found.has(String(k))) {
-        found.set(String(k), oid)
-      }
-    }
-  }
-  return found
-}
-
 
 /** Human-readable note about what the layer reports, appended to real errors. */
 function capabilityHint (layer: any): string {
@@ -150,7 +113,7 @@ export async function loadIntoTarget (
   const reports = baseReports.slice()
 
   if (!hasApplyEdits(layer)) {
-    const msg = 'Could not resolve an editable feature layer from the configured target data source.'
+    const msg = __t('noEditableTarget')
     rowMap.forEach(srcIdx => {
       const rep = reports.find(r => r.index === srcIdx)
       if (rep) { rep.ok = false; rep.error = msg } else reports.push({ index: srcIdx, ok: false, error: msg })
@@ -169,10 +132,12 @@ export async function loadIntoTarget (
   const oidField = (layer as any).objectIdField || 'OBJECTID'
   if (mode !== 'insert' && keyField) {
     try {
+      if (!isPlainFieldName(keyField)) throw new Error(__t('invalidKeyField', { field: keyField }))
       const keys = graphics.map(g => (g as any).attributes?.[keyField])
-      existing = await fetchExistingKeys(layer, keyField, keys, options.keyIsString !== false)
+      existing = await fetchExistingKeys(layer as any, keyField, keys, options.keyIsString !== false, options.signal)
     } catch (e) {
-      const msg = 'Could not query existing features by key: ' + ((e as Error)?.message || __t("queryFailed"))
+      if (isAbortError(e)) throw e
+      const msg = __t('keyQueryFailed', { message: (e as Error)?.message || __t("queryFailed") })
       rowMap.forEach(srcIdx => {
         const rep = reports.find(r => r.index === srcIdx)
         if (rep) { rep.ok = false; rep.error = msg } else reports.push({ index: srcIdx, ok: false, error: msg })
@@ -191,6 +156,7 @@ export async function loadIntoTarget (
   let done = 0
 
   for (let start = 0; start < graphics.length; start += chunkSize) {
+    throwIfAborted(options.signal)
     const slice = graphics.slice(start, start + chunkSize)
     const sliceRows = rowMap.slice(start, start + chunkSize)
 
@@ -212,7 +178,7 @@ export async function loadIntoTarget (
       } else {
         // update-only mode with no match: report as skipped
         const rep = reports.find(r => r.index === srcIdx)
-        const msg = `No existing feature matches key "${String(key)}" (update-only mode).`
+        const msg = __t('noKeyMatch', { key: String(key) })
         if (rep) { rep.ok = false; rep.error = msg }
         failed++
       }

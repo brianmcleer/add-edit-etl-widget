@@ -112,7 +112,7 @@ function DataItem ({ widgetId, dsJson, isLoading, onRemove }: {widgetId: string,
   const dsLabelTextId = `add-data-${widgetId}-collapse-panel-list-item-${dsJson.id}`
 
   return <div className='d-flex align-items-center justify-content-between w-100 data-item' role="listitem">
-    <div className='d-flex align-items-center flex-grow-1 text-truncate' title={dataSourceUtils.getDsTypeString(dsJson?.type, intl)}>
+    <div className='d-flex align-items-center flex-grow-1 text-truncate'>
       {
         isDataError &&
         <div className='d-flex justify-content-center align-items-center flex-shrink-0 data-error'>
@@ -127,7 +127,7 @@ function DataItem ({ widgetId, dsJson, isLoading, onRemove }: {widgetId: string,
       }
       {
         !isDataError && !isDataLoading &&
-        <div className='d-flex justify-content-center align-items-center flex-shrink-0 data-thumbnail'>
+        <div className='d-flex justify-content-center align-items-center flex-shrink-0 data-thumbnail' title={dataSourceUtils.getDsTypeString(dsJson?.type, intl)}>
           <Icon icon={dataSourceUtils.getDsIcon(dsJson)} color='var(--sys-color-primary-text)' size='12' />
         </div>
       }

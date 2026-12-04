@@ -1,10 +1,8 @@
-import { React, dataSourceUtils, type FeatureDataRecord } from 'jimu-core'
+import { DataSourceTypes, React, type SubtypeSublayerDataSource, dataSourceUtils, type FeatureDataRecord } from 'jimu-core'
 import FeatureForm from '@arcgis/core/widgets/FeatureForm'
 import BatchAttributeForm from '@arcgis/core/widgets/BatchAttributeForm'
 import Graphic from '@arcgis/core/Graphic'
 import Collection from '@arcgis/core/core/Collection'
-import type FeatureLayer from '@arcgis/core/layers/FeatureLayer'
-import type SubtypeSublayer from '@arcgis/core/layers/support/SubtypeSublayer'
 import type { Edits } from '@arcgis/core/editing/types'
 import { applyAttributeUpdates, getCreationAttributes, getLayerDefaultAttributes, getTimezone, updateDataSourceAfterEdit } from './utils'
 import { getDataSourceById, getEditDataSource, getFlatFormElements } from '../../utils'
@@ -15,6 +13,20 @@ interface UseFeatureFormOptions {
   activeRecords: FeatureDataRecord[]
   sourceVersion: number
   editContainer: React.RefObject<HTMLDivElement>
+}
+
+export const getBatchUpdatedFeatures = (form: BatchAttributeForm): Collection<Graphic> => {
+  const updateFeatures = form.features
+  updateFeatures.forEach((feature) => {
+    if (feature?.geometry) {
+      feature.geometry = null
+    }
+    const updated = form.viewModel.getValues(feature)
+    Object.keys(updated).forEach((fieldName) => {
+      feature.attributes[fieldName] = updated[fieldName]
+    })
+  })
+  return updateFeatures
 }
 
 const useFeatureForm = (options: UseFeatureFormOptions) => {
@@ -81,13 +93,17 @@ const useFeatureForm = (options: UseFeatureFormOptions) => {
       const container = document && document.createElement('div')
       editContainer.current.appendChild(container)
       if (features.length > 1) {
-        const featureCollection = new Collection(features)
-        const layer = features[0].layer as FeatureLayer | SubtypeSublayer
+        // Keep form graphics isolated from data source graphics and their origin/source layers.
+        const featureCollection = new Collection(features.map(feature => new Graphic({
+          attributes: { ...feature.attributes },
+          geometry: feature.geometry?.clone(),
+          layer: activeLayer
+        })))
         const batchForm = new BatchAttributeForm({
           container: container,
           features: featureCollection,
           layerInfos: [{
-            layer,
+            layer: activeLayer,
             formTemplate
           }],
           timeZone: getTimezone(dataSource)
@@ -151,24 +167,7 @@ const useFeatureForm = (options: UseFeatureFormOptions) => {
     let edits: Edits = {}
     if (form instanceof BatchAttributeForm) {
       if (!form.viewModel.valid) return
-      const allFieldInputs = form.viewModel.activeForm.allFieldInputs
-      const updatedAttributes = {}
-      allFieldInputs.forEach((fieldInput) => {
-        if (fieldInput.distinctValues.length !== 1) return
-        const fieldValue = fieldInput.distinctValues[0]
-        if (fieldInput.userHasChangedValue || (fieldInput as any).template.hasValueCalculations) {
-          updatedAttributes[fieldInput.fieldName] = fieldValue
-        }
-      })
-      const updateFeatures = form.features
-      updateFeatures.forEach((f) => {
-        if (f?.geometry) {
-          f.geometry = null
-        }
-        Object.keys(updatedAttributes).forEach((fieldName) => {
-          f.attributes[fieldName] = updatedAttributes[fieldName]
-        })
-      })
+      const updateFeatures = getBatchUpdatedFeatures(form)
       edits = {
         updateFeatures
       }
@@ -191,10 +190,10 @@ const useFeatureForm = (options: UseFeatureFormOptions) => {
     setFormChange(null)
     try {
       await applyAttributeUpdates(activeLayerInfo, edits)
+      const ds = activeLayerInfo.dataSource
       let updateEdits = edits
       if (edits.updateFeatures.length > 1) {
         try {
-          const ds = activeLayerInfo.dataSource
           const features = Array.isArray(edits.updateFeatures) ? edits.updateFeatures : edits.updateFeatures.toArray()
           const updateIds = features.map((f: Graphic) => f.getObjectId())
           const result = await ds.query({
@@ -208,7 +207,11 @@ const useFeatureForm = (options: UseFeatureFormOptions) => {
           console.error(e)
         }
       }
-      updateDataSourceAfterEdit(activeLayerInfo.dataSource, updateEdits)
+      updateDataSourceAfterEdit(ds, updateEdits)
+      const subtypeGroupLayerDs = ds.type === DataSourceTypes.SubtypeSublayer ? (ds as SubtypeSublayerDataSource).parentDataSource : null
+      if (subtypeGroupLayerDs) {
+        updateDataSourceAfterEdit(subtypeGroupLayerDs, edits)
+      }
     } catch (e) {
       console.error(e)
     }
@@ -231,7 +234,12 @@ const useFeatureForm = (options: UseFeatureFormOptions) => {
       setFormChange(null)
       try {
         await applyAttributeUpdates(activeLayerInfo, edits)
-        updateDataSourceAfterEdit(activeLayerInfo.dataSource, edits)
+        const ds = activeLayerInfo.dataSource
+        updateDataSourceAfterEdit(ds, edits)
+        const subtypeGroupLayerDs = ds.type === DataSourceTypes.SubtypeSublayer ? (ds as SubtypeSublayerDataSource).parentDataSource : null
+        if (subtypeGroupLayerDs) {
+          updateDataSourceAfterEdit(subtypeGroupLayerDs, edits)
+        }
       } catch (e) {
         console.error(e)
       }
@@ -261,7 +269,12 @@ const useFeatureForm = (options: UseFeatureFormOptions) => {
     setFormChange(null)
     try {
       await applyAttributeUpdates(activeLayerInfo, edits)
+      const ds = activeLayerInfo.dataSource
       updateDataSourceAfterEdit(activeLayerInfo.dataSource, edits)
+      const subtypeGroupLayerDs = ds.type === DataSourceTypes.SubtypeSublayer ? (ds as SubtypeSublayerDataSource).parentDataSource : null
+      if (subtypeGroupLayerDs) {
+        updateDataSourceAfterEdit(subtypeGroupLayerDs, edits)
+      }
     } catch (e) {
       console.error(e)
     }

@@ -14,6 +14,7 @@
 import { type FeatureLayerDataSource, type DataSource, dataSourceUtils } from 'jimu-core'
 import type EsriGeometry from 'esri/geometry/Geometry'
 import type { Schema, SchemaField, FieldMappingRule, FieldMappingConfig } from './types'
+import { throwIfAborted } from './query-utils'
 
 function normName (s: string): string {
   return (s || '').toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -129,16 +130,18 @@ export function emptyMappingConfig (): FieldMappingConfig {
 /**
  * Read every source record as a plain attribute object keyed by jimuName,
  * plus the JSAPI geometry (if any) for passthrough. Paginated to stay within
- * service limits.
+ * service limits. Stops between pages when the signal is aborted.
  */
 export async function readSourceRecords (
   ds: FeatureLayerDataSource,
-  pageSize = 1000
+  pageSize = 1000,
+  signal?: AbortSignal
 ): Promise<Array<{ attributes: Record<string, unknown>, geometry: EsriGeometry | null }>> {
   const out: Array<{ attributes: Record<string, unknown>, geometry: EsriGeometry | null }> = []
   let start = 0
   // eslint-disable-next-line no-constant-condition
   while (true) {
+    throwIfAborted(signal)
     const result = await ds.query({
       where: '1=1',
       outFields: ['*'],

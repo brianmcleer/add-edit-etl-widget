@@ -1,6 +1,6 @@
 # Add → Map → Edit (ETL) - merged Experience Builder widget
 
-A single ArcGIS Experience Builder **Developer Edition 1.20** widget that merges
+A single ArcGIS Experience Builder **Developer Edition 1.22** widget that merges
 the OOTB **Add Data** and **Edit** widgets and inserts a real field-mapping ETL
 step between them.
 
@@ -64,7 +64,8 @@ The two OOTB `src` trees are vendored **verbatim** under `src/vendor/` (each is
 self-contained - its internal imports only reference itself plus jimu packages),
 so the merge does not fork or rewrite Esri's code. The wizard imports the exact
 pieces it needs from them. Unused vendored files are harmless dead weight and
-can be pruned later.
+can be pruned later. The runtime code in both copies matches the Add Data and Edit
+widgets that ship with Experience Builder 1.22.
 
 ## The ETL model (the part you asked about)
 
@@ -93,11 +94,11 @@ Expressions use `$.FIELD` for source values plus a small `helpers` library
 They run only in the user's own browser. If you don't want runtime users typing
 expressions, turn off **Allow expression transforms** in settings.
 
-## Install (EB Developer Edition 1.20)
+## Install (EB Developer Edition 1.22)
 
 1. Copy the `add-edit-etl/` folder into
    `client/your-extensions/widgets/add-edit-etl/`.
-2. Restart the dev server (`npm start` in `client/`).
+2. Restart the dev server (`pnpm start` in `client/`).
 3. In your app, drop the **Add, Map & Edit (ETL)** widget onto a page (inside a
    Controller or on its own), and connect a Map widget if you want geometry
    passthrough/editing.
@@ -118,17 +119,18 @@ If you clone the repository instead of using the zip, delete `add-edit-etl/src/e
 
 - **Verified here:** the framework-free ETL engine (transform + coercion +
   validation) - `tests/transform-engine.test.ts`, 18 assertions across all four
-  cardinalities, all passing.
-- **Needs your EB 1.20 environment to build/run** (this sandbox has no jimu SDK
+  cardinalities, all passing. `tests/esri-check.test.ts` covers the where
+  clause rules, cancelling, reduced motion, the results announcement and the
+  translated error messages.
+- **Needs your EB 1.22 environment to build/run** (this sandbox has no jimu SDK
   or Esri JSAPI, so it can't be compiled here). When you build, sanity-check
   these integration seams against your installed `jimu-core` typings, since
-  minor API drift between 1.20 patch builds is the most likely source of
+  minor API drift between 1.22 patch builds is the most likely source of
   compile fixes:
   - `DataSourceComponent`, `DataSourceSelector` prop names.
   - `ds.query({ page, pageSize })` paging shape in `schema.ts` /
     `load-panel.ts` - adjust if your build expects `{ start, num }`.
-  - `loadArcGISJSAPIModules(['esri/geometry/projection', …])`  - 
-    if your JSAPI is 4.30+ you may prefer the `operators/projectOperator`.
+  - Reprojection uses `esri/geometry/operators/projectOperator` (Maps SDK 5.x).
   - The review step builds an attribute-only Edit config via the vendored
     `constructConfig`; the OOTB feature form lists all records, not only the
     just-loaded ones (the loaded objectIds are returned in the load result if

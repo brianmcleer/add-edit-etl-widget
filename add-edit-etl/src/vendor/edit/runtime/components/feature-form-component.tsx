@@ -253,7 +253,8 @@ const FeatureFormComponent = (props: FeatureFormComponentProps) => {
       // New logic of API: The user with advanced permissions can modify the configuration regardless of the configuration
       const isAdvancedPermission = await getIsAdvancedPermission(dataSource)
       // full editing privileges
-      const fullEditingPrivileges: boolean = (layer as any).userHasFullEditingPrivileges
+      const privilegeLayer = layer.type === 'subtype-sublayer' ? (layer.parent as any) : (layer as any)
+      const fullEditingPrivileges: boolean = privilegeLayer?.userHasFullEditingPrivileges
       const layerEditingEnabled: boolean = layer.editingEnabled ?? true
       let privilege: 'full' | 'none' | 'normal'
       if (isAdvancedPermission || (fullEditingPrivileges && layerEditingEnabled)) {

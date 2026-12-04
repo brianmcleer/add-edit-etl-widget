@@ -13,6 +13,7 @@ import type {
   FieldMappingConfig, FieldMappingRule, GeometryMapping, GeometryMode,
   Cardinality, TransformMode, TransformOptions
 } from './types'
+import { __t } from '../i18n-t'
 
 export const MAPPING_XML_VERSION = '1'
 
@@ -183,10 +184,10 @@ function fieldsOf (parent: Element | null): string[] {
 export function xmlToMapping (xml: string): FieldMappingConfig {
   const doc = new DOMParser().parseFromString(xml, 'application/xml')
   const parseError = doc.getElementsByTagName('parsererror')[0]
-  if (parseError) throw new Error('The file is not valid XML.')
+  if (parseError) throw new Error(__t('xmlNotValid'))
   const root = doc.documentElement
   if (!root || root.nodeName !== 'fieldMapping') {
-    throw new Error('Not a field-mapping file (expected a <fieldMapping> root element).')
+    throw new Error(__t('xmlNotMapping'))
   }
 
   const crEl = root.getElementsByTagName('conflictResolution')[0]

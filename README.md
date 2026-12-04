@@ -18,7 +18,7 @@ not have to be rebuilt by hand.
 
 The downloadable widget lives in the `add-edit-etl` subfolder. Download a release,
 drop that folder into your Experience Builder install, and run the standard client
-`npm install`. See the widget's own README for the feature list and install steps.
+install (`pnpm install` on Experience Builder 1.21 and later). See the widget's own README for the feature list and install steps.
 
 ## Repository layout
 
@@ -48,7 +48,7 @@ add-edit-etl-widget/             <- this repo
 
 See [add-edit-etl/README.md](add-edit-etl/README.md). In short: download the
 release zip, place the `add-edit-etl` folder so its `manifest.json` sits directly
-inside `client/your-extensions/widgets/add-edit-etl/`, then run `npm install` in
+inside `client/your-extensions/widgets/add-edit-etl/`, then run `pnpm install` in
 the `client` folder and restart.
 
 ### The release zip and the editor shims
@@ -59,8 +59,8 @@ If you clone the repository instead of using the zip, delete `add-edit-etl/src/e
 
 ## Requirements
 
-- ArcGIS Experience Builder Developer Edition 1.19 or 1.20 (React 19). EB 1.18 and
-  earlier are not supported.
+- ArcGIS Experience Builder Developer Edition 1.22 (Maps SDK 5.x, React 19). Use an
+  earlier release of this widget for 1.19 to 1.21. EB 1.18 and earlier are not supported.
 
 ## Publishing updates (for the maintainer)
 

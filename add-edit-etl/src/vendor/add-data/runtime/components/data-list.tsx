@@ -82,10 +82,10 @@ export const DataList = (props: DataListProps) => {
                 <Loading type={LoadingType.Donut} width={16} height={16} />
               </div>
             }
-            <div className='flex-grow-1 text-truncate d-flex align-items-center' title={dsTypeString}>
+            <div className='flex-grow-1 text-truncate d-flex align-items-center'>
               {
                 !isDataLoading &&
-                <div className='flex-shrink-0 d-flex justify-content-center align-items-center data-thumbnail'>
+                <div className='flex-shrink-0 d-flex justify-content-center align-items-center data-thumbnail' title={dsTypeString}>
                   <Icon icon={dataSourceUtils.getDsIcon(Immutable(d.dataSourceJson))} color='var(--sys-color-primary-text)' size='12' />
                 </div>
               }

@@ -1,7 +1,8 @@
-import { React, type DataSource, type DataSourceConstructorOptions, DataSourceManager, DataSourcesChangeMessage, DataSourcesChangeType, Immutable, loadArcGISJSAPIModules, MessageManager, MutableStoreManager, type ServiceDefinition, ServiceManager, SupportedLayerServiceTypes, ExportFormat, type SetDataSourceMixin, type IMDataSourceJson, type DataSourceJson, DataSourceTypes } from 'jimu-core'
+import { React, type DataSource, type DataSourceConstructorOptions, DataSourceManager, DataSourcesChangeMessage, DataSourcesChangeType, Immutable, loadArcGISJSAPIModule, loadArcGISJSAPIModules, MessageManager, MutableStoreManager, type ServiceDefinition, ServiceManager, SupportedLayerServiceTypes, ExportFormat, type SetDataSourceMixin, type IMDataSourceJson, type DataSourceJson, DataSourceTypes } from 'jimu-core'
 import type { FeatureLayerDataSourceConstructorOptions } from 'jimu-data-source'
 import type { DataOptions } from './types'
 import type { IMConfig } from '../config'
+import { createConfiguredWmtsLayer, hasWmtsSelection } from './wmts-utils'
 import {
   applyFeatureCollectionToChildDataSources,
   applyGroupLayerForChildDataSourceJsons,
@@ -58,6 +59,7 @@ export async function createDataSourcesByDataOptions (multiDataOptions: DataOpti
   let Graphic: typeof __esri.Graphic
   let Field: typeof __esri.Field
   let jsonUtils: typeof __esri.supportJsonUtils
+  let WMTSLayer: typeof __esri.WMTSLayer
   if (multiDataOptions.some(o => o.restLayer)) {
     const apiModules = await loadArcGISJSAPIModules(['esri/layers/FeatureLayer', 'esri/Graphic', 'esri/layers/support/Field', 'esri/renderers/support/jsonUtils'])
     FeatureLayer = apiModules[0]
@@ -67,6 +69,9 @@ export async function createDataSourcesByDataOptions (multiDataOptions: DataOpti
   }
 
   const dataOptions = addExportSettingsForDataOptions(multiDataOptions, config)
+  if (dataOptions.some(o => hasWmtsSelection(o.dataSourceJson))) {
+    WMTSLayer = await loadArcGISJSAPIModule('esri/layers/WMTSLayer') as typeof __esri.WMTSLayer
+  }
 
   const featureLayerOptions: FeatureLayerDataSourceConstructorOptions[] = []
   const dataSourceConstructorOptions: DataSourceConstructorOptions[] = dataOptions.map(o => {
@@ -91,10 +96,14 @@ export async function createDataSourcesByDataOptions (multiDataOptions: DataOpti
     // KML group layers embed feature collection data in child dataSourceJsons.
     // Strip heavy data before Immutable and pass itemData for later group layer creation.
     const { dataSourceJson: strippedJson, itemData: extractedItemData } = extractFeatureCollectionDataFromChildDataSourceJsons(dataSourceJson)
+    const configuredWmtsLayer = WMTSLayer && hasWmtsSelection(strippedJson)
+      ? createConfiguredWmtsLayer(WMTSLayer, strippedJson)
+      : null
     return ({
       id: strippedJson.id,
       dataSourceJson: Immutable(strippedJson),
-      itemData: extractedItemData
+      itemData: extractedItemData,
+      layer: configuredWmtsLayer
     } as DataSourceConstructorOptions)
   })
 

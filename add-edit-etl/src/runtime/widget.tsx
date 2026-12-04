@@ -38,6 +38,7 @@ import SymbologyPanel from './components/symbology-panel'
 import { readSourceSchema, readTargetSchema, editableTargetFields, autoMatch, emptyMappingConfig } from './etl/schema'
 import type { FieldMappingConfig, Schema, SchemaField } from './etl/types'
 import { __setIntl } from './i18n-t'
+import { isAbortError } from './etl/query-utils'
 
 const { useState, useMemo, useEffect, useRef, useCallback } = React
 
@@ -215,23 +216,36 @@ const Widget = (props: AllWidgetProps<IMConfig>) => {
     } catch (e) { console.error('add target layer to map failed', e) }
   }, [needLayerOnMap, jimuMapView, targetLayer])
 
+  // One zoom at a time: a new zoom cancels the one in flight, and closing the
+  // widget cancels both the extent query and the map animation.
+  const zoomAbort = useRef<AbortController | null>(null)
+  useEffect(() => () => { zoomAbort.current?.abort() }, [])
+
   const zoomToObjectIds = useCallback(async (oids: Array<number | string>) => {
     if (!jimuMapView || !targetLayer || !oids?.length) return
+    zoomAbort.current?.abort()
+    const ac = new AbortController()
+    zoomAbort.current = ac
+    const { signal } = ac
     try {
       const q = targetLayer.createQuery()
       q.objectIds = oids as any
       q.returnGeometry = true
-      const res = await targetLayer.queryExtent(q)
+      const res = await targetLayer.queryExtent(q, { signal })
       if (!res?.extent) return
       const scale = config.zoomScale && config.zoomScale > 0 ? config.zoomScale : 0
       if (scale > 0) {
         // center on the features and apply the configured scale (a real zoom,
         // not just a pan — fixes degenerate point extents that don't change scale)
-        await jimuMapView.view.goTo({ target: res.extent.center, scale })
+        await jimuMapView.view.goTo({ target: res.extent.center, scale }, { signal })
       } else {
-        await jimuMapView.view.goTo(res.extent.expand ? res.extent.expand(1.2) : res.extent)
+        await jimuMapView.view.goTo(res.extent.expand ? res.extent.expand(1.2) : res.extent, { signal })
       }
-    } catch (e) { beaconRef.current?.error(e, 'load'); console.error('zoom to features failed', e) }
+    } catch (e) {
+      // A newer zoom, a user pan or closing the widget stopped this one: not an error.
+      if (isAbortError(e)) return
+      beaconRef.current?.error(e, 'load'); console.error('zoom to features failed', e)
+    }
   }, [jimuMapView, targetLayer, config.zoomScale])
 
   const zoomToSelection = useCallback(() => {
